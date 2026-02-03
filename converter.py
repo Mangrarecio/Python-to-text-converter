@@ -5,17 +5,13 @@ Contiene todas las funcionalidades del conversor
 
 import ast
 import re
-import os
 from datetime import datetime
-from typing import List, Dict, Any
-import io
+import difflib
 
 
 def convert_py_to_txt(files, preserve_indentation=True, include_comments=True, 
                       add_line_numbers=False, add_metadata=True):
-    """
-    Convierte archivos Python a texto plano
-    """
+    """Convierte archivos Python a texto plano"""
     result = []
     
     if add_metadata:
@@ -37,29 +33,25 @@ def convert_py_to_txt(files, preserve_indentation=True, include_comments=True,
         lines = content.splitlines()
         
         for line_num, line in enumerate(lines, 1):
-            # Filtrar comentarios si es necesario
             if not include_comments and line.strip().startswith('#'):
                 continue
             
-            # Preservar o no la indentación
             if not preserve_indentation:
                 line = line.lstrip()
             
-            # Agregar números de línea
             if add_line_numbers:
                 result.append(f"{line_num:4d} | {line}")
             else:
                 result.append(line)
         
         result.append("\n")
+        file.seek(0)
     
     return "\n".join(result)
 
 
 def analyze_code_statistics(files):
-    """
-    Analiza estadísticas del código Python
-    """
+    """Analiza estadísticas del código Python"""
     stats = {
         'total_lines': 0,
         'code_lines': 0,
@@ -97,7 +89,6 @@ def analyze_code_statistics(files):
             if stripped.startswith('import ') or stripped.startswith('from '):
                 stats['imports'] += 1
         
-        # Análisis AST
         try:
             tree = ast.parse(content)
             
@@ -106,15 +97,12 @@ def analyze_code_statistics(files):
                     stats['functions'] += 1
                     stats['function_list'].append(node.name)
                     
-                    # Calcular longitud de función
-                    func_length = node.end_lineno - node.lineno if hasattr(node, 'end_lineno') else 0
+                    func_length = getattr(node, 'end_lineno', node.lineno) - node.lineno
                     function_lengths.append(func_length)
                     
-                    # Verificar docstring
                     if ast.get_docstring(node):
                         functions_with_docstrings += 1
                     
-                    # Función más larga
                     if stats['longest_function'] is None or func_length > stats['longest_function'][1]:
                         stats['longest_function'] = (node.name, func_length)
                 
@@ -125,10 +113,8 @@ def analyze_code_statistics(files):
         except SyntaxError:
             pass
         
-        # Reset file pointer
         file.seek(0)
     
-    # Calcular promedios
     if function_lengths:
         stats['average_function_length'] = sum(function_lengths) / len(function_lengths)
     
@@ -139,9 +125,7 @@ def analyze_code_statistics(files):
 
 
 def generate_markdown(files, syntax_highlighting=True, include_toc=True):
-    """
-    Genera salida en formato Markdown
-    """
+    """Genera salida en formato Markdown"""
     output = []
     
     output.append("# Conversión de Código Python\n")
@@ -173,114 +157,89 @@ def generate_markdown(files, syntax_highlighting=True, include_toc=True):
 
 
 def generate_html(files, syntax_highlighting=True):
-    """
-    Genera salida en formato HTML con estilos
-    """
-    html = """
-    <!DOCTYPE html>
-    <html lang="es">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Código Python Convertido</title>
-        <style>
-            body {
-                font-family: 'Courier New', monospace;
-                background-color: #f5f5f5;
-                color: #333;
-                font-weight: bold;
-                margin: 20px;
-                line-height: 1.6;
-            }
-            .container {
-                max-width: 1200px;
-                margin: 0 auto;
-                background-color: white;
-                padding: 30px;
-                border-radius: 8px;
-                box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-            }
-            h1 {
-                color: #2c3e50;
-                border-bottom: 3px solid #3498db;
-                padding-bottom: 10px;
-            }
-            h2 {
-                color: #34495e;
-                margin-top: 30px;
-                background-color: #ecf0f1;
-                padding: 10px;
-                border-left: 4px solid #3498db;
-            }
-            pre {
-                background-color: #282c34;
-                color: #abb2bf;
-                padding: 20px;
-                border-radius: 5px;
-                overflow-x: auto;
-                font-weight: bold;
-            }
-            code {
-                font-family: 'Courier New', monospace;
-                font-weight: bold;
-            }
-            .metadata {
-                background-color: #e8f4f8;
-                padding: 15px;
-                border-left: 4px solid #3498db;
-                margin-bottom: 20px;
-                font-weight: bold;
-            }
-            .keyword { color: #c678dd; }
-            .string { color: #98c379; }
-            .comment { color: #5c6370; font-style: italic; }
-            .function { color: #61afef; }
-        </style>
-    </head>
-    <body>
-        <div class="container">
-            <h1>🐍 Código Python Convertido</h1>
-            <div class="metadata">
-                <strong>Fecha de generación:</strong> """ + datetime.now().strftime('%Y-%m-%d %H:%M:%S') + """<br>
-                <strong>Total de archivos:</strong> """ + str(len(files)) + """
-            </div>
-    """
+    """Genera salida en formato HTML con estilos"""
+    html = """<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Código Python Convertido</title>
+    <style>
+        body {
+            font-family: 'Courier New', monospace;
+            background-color: #f5f5f5;
+            color: #333;
+            font-weight: bold;
+            margin: 20px;
+            line-height: 1.6;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background-color: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #2c3e50;
+            border-bottom: 3px solid #3498db;
+            padding-bottom: 10px;
+        }
+        h2 {
+            color: #34495e;
+            margin-top: 30px;
+            background-color: #ecf0f1;
+            padding: 10px;
+            border-left: 4px solid #3498db;
+        }
+        pre {
+            background-color: #282c34;
+            color: #abb2bf;
+            padding: 20px;
+            border-radius: 5px;
+            overflow-x: auto;
+            font-weight: bold;
+        }
+        code {
+            font-family: 'Courier New', monospace;
+            font-weight: bold;
+        }
+        .metadata {
+            background-color: #e8f4f8;
+            padding: 15px;
+            border-left: 4px solid #3498db;
+            margin-bottom: 20px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🐍 Código Python Convertido</h1>
+        <div class="metadata">
+            <strong>Fecha de generación:</strong> """ + datetime.now().strftime('%Y-%m-%d %H:%M:%S') + """<br>
+            <strong>Total de archivos:</strong> """ + str(len(files)) + """
+        </div>
+"""
     
     for file in files:
         content = file.read().decode('utf-8')
-        
         html += f"\n<h2>📄 {file.name}</h2>\n"
-        
-        if syntax_highlighting:
-            # Resaltado básico de sintaxis
-            content_highlighted = content
-            content_highlighted = re.sub(r'\b(def|class|import|from|if|else|elif|for|while|return|try|except|with|as)\b', 
-                                        r'<span class="keyword">\1</span>', content_highlighted)
-            content_highlighted = re.sub(r'(["\'])(?:(?=(\\?))\2.)*?\1', 
-                                        r'<span class="string">\g<0></span>', content_highlighted)
-            content_highlighted = re.sub(r'#.*$', 
-                                        r'<span class="comment">\g<0></span>', content_highlighted, flags=re.MULTILINE)
-            
-            html += f"<pre><code>{content_highlighted}</code></pre>\n"
-        else:
-            html += f"<pre><code>{content}</code></pre>\n"
-        
+        html += f"<pre><code>{content}</code></pre>\n"
         file.seek(0)
     
     html += """
-        </div>
-    </body>
-    </html>
-    """
+    </div>
+</body>
+</html>
+"""
     
     return html
 
 
 def generate_pdf(files):
-    """
-    Genera un PDF del código (versión simplificada)
-    Nota: Para producción se recomienda usar reportlab o weasyprint
-    """
+    """Genera un PDF del código"""
     try:
         from fpdf import FPDF
         
@@ -300,22 +259,23 @@ def generate_pdf(files):
             pdf.ln(5)
             
             pdf.set_font("Courier", size=8)
-            for line in content.splitlines():
-                pdf.multi_cell(0, 5, txt=line)
+            for line in content.splitlines()[:100]:
+                try:
+                    pdf.multi_cell(0, 5, txt=line)
+                except:
+                    pdf.multi_cell(0, 5, txt="[línea no representable]")
             
             pdf.ln(10)
             file.seek(0)
         
         return pdf.output(dest='S').encode('latin-1')
     
-    except ImportError:
-        return b"Error: La librería fpdf no está instalada. Por favor instálala con: pip install fpdf"
+    except Exception as e:
+        return f"Error generando PDF: {str(e)}".encode()
 
 
 def generate_tree_structure(files):
-    """
-    Genera una estructura de árbol ASCII de los archivos
-    """
+    """Genera una estructura de árbol ASCII de los archivos"""
     tree = []
     tree.append("📁 Proyecto Python")
     tree.append("│")
@@ -332,9 +292,7 @@ def generate_tree_structure(files):
 
 
 def detect_todos(files):
-    """
-    Detecta TODOs, FIXMEs y notas en el código
-    """
+    """Detecta TODOs, FIXMEs y notas en el código"""
     todos = []
     patterns = {
         'TODO': r'#\s*TODO:?\s*(.+)',
@@ -365,9 +323,7 @@ def detect_todos(files):
 
 
 def analyze_complexity(files):
-    """
-    Analiza la complejidad ciclomática del código
-    """
+    """Analiza la complejidad ciclomática del código"""
     complexity_data = {
         'total_complexity': 0,
         'average_complexity': 0,
@@ -375,7 +331,7 @@ def analyze_complexity(files):
         'functions_analyzed': 0
     }
     
-    complexity_threshold = 10  # Umbral para alta complejidad
+    complexity_threshold = 10
     
     for file in files:
         content = file.read().decode('utf-8')
@@ -410,13 +366,10 @@ def analyze_complexity(files):
 
 
 def calculate_cyclomatic_complexity(node):
-    """
-    Calcula la complejidad ciclomática de una función
-    """
-    complexity = 1  # Complejidad base
+    """Calcula la complejidad ciclomática de una función"""
+    complexity = 1
     
     for child in ast.walk(node):
-        # Incrementar por cada punto de decisión
         if isinstance(child, (ast.If, ast.For, ast.While, ast.ExceptHandler)):
             complexity += 1
         elif isinstance(child, ast.BoolOp):
@@ -426,9 +379,7 @@ def calculate_cyclomatic_complexity(node):
 
 
 def check_pep8(files):
-    """
-    Verifica conformidad básica con PEP 8
-    """
+    """Verifica conformidad básica con PEP 8"""
     issues = []
     
     for file in files:
@@ -436,7 +387,6 @@ def check_pep8(files):
         lines = content.splitlines()
         
         for line_num, line in enumerate(lines, 1):
-            # Líneas muy largas (>79 caracteres)
             if len(line) > 79:
                 issues.append({
                     'file': file.name,
@@ -444,7 +394,6 @@ def check_pep8(files):
                     'message': f'Línea demasiado larga ({len(line)} caracteres, máximo 79)'
                 })
             
-            # Espacios en blanco al final
             if line.rstrip() != line:
                 issues.append({
                     'file': file.name,
@@ -452,7 +401,6 @@ def check_pep8(files):
                     'message': 'Espacios en blanco al final de la línea'
                 })
             
-            # Uso de tabs en lugar de espacios
             if '\t' in line:
                 issues.append({
                     'file': file.name,
@@ -466,9 +414,7 @@ def check_pep8(files):
 
 
 def detect_security_issues(files):
-    """
-    Detecta problemas de seguridad básicos
-    """
+    """Detecta problemas de seguridad básicos"""
     issues = []
     
     security_patterns = {
@@ -479,7 +425,6 @@ def detect_security_issues(files):
         'password': (r'password\s*=\s*["\'].+["\']', 'HIGH', 'Password hardcoded en el código'),
         'api_key': (r'api[_-]?key\s*=\s*["\'].+["\']', 'HIGH', 'API key hardcoded en el código'),
         'secret': (r'secret\s*=\s*["\'].+["\']', 'MEDIUM', 'Secret hardcoded en el código'),
-        'sql_injection': (r'execute\s*\(["\'].*%s.*["\']', 'HIGH', 'Posible vulnerabilidad de SQL injection'),
     }
     
     for file in files:
@@ -504,9 +449,7 @@ def detect_security_issues(files):
 
 
 def generate_dependency_graph(files):
-    """
-    Genera un mapa de dependencias (imports)
-    """
+    """Genera un mapa de dependencias (imports)"""
     dependencies = {}
     
     for file in files:
@@ -534,11 +477,7 @@ def generate_dependency_graph(files):
 
 
 def compare_files(file1, file2):
-    """
-    Compara dos archivos y muestra las diferencias
-    """
-    import difflib
-    
+    """Compara dos archivos y muestra las diferencias"""
     content1 = file1.read().decode('utf-8').splitlines()
     content2 = file2.read().decode('utf-8').splitlines()
     
@@ -550,13 +489,14 @@ def compare_files(file1, file2):
         lineterm=''
     )
     
+    file1.seek(0)
+    file2.seek(0)
+    
     return '\n'.join(diff)
 
 
 def extract_functions_classes(files, element_name):
-    """
-    Extrae funciones o clases específicas por nombre
-    """
+    """Extrae funciones o clases específicas por nombre"""
     result = []
     
     for file in files:
@@ -568,11 +508,10 @@ def extract_functions_classes(files, element_name):
             for node in ast.walk(tree):
                 if isinstance(node, (ast.FunctionDef, ast.ClassDef)):
                     if node.name == element_name or element_name in node.name:
-                        # Extraer el código de la función/clase
                         lines = content.splitlines()
-                        if hasattr(node, 'end_lineno'):
-                            code = '\n'.join(lines[node.lineno-1:node.end_lineno])
-                            result.append(f"# De {file.name}:\n{code}\n")
+                        end_line = getattr(node, 'end_lineno', node.lineno + 10)
+                        code = '\n'.join(lines[node.lineno-1:end_line])
+                        result.append(f"# De {file.name}:\n{code}\n")
         
         except SyntaxError:
             pass
@@ -583,9 +522,7 @@ def extract_functions_classes(files, element_name):
 
 
 def minify_code(files, remove_comments=True, remove_docstrings=False, remove_blank_lines=True):
-    """
-    Minifica el código eliminando elementos innecesarios
-    """
+    """Minifica el código eliminando elementos innecesarios"""
     result = []
     
     for file in files:
@@ -593,31 +530,14 @@ def minify_code(files, remove_comments=True, remove_docstrings=False, remove_bla
         lines = content.splitlines()
         
         minified_lines = []
-        in_multiline_string = False
-        quote_char = None
         
         for line in lines:
             stripped = line.strip()
             
-            # Eliminar líneas en blanco
             if remove_blank_lines and not stripped:
                 continue
             
-            # Eliminar comentarios
             if remove_comments and stripped.startswith('#'):
-                continue
-            
-            # Detectar docstrings multilinea
-            if '"""' in line or "'''" in line:
-                if not in_multiline_string:
-                    in_multiline_string = True
-                    quote_char = '"""' if '"""' in line else "'''"
-                elif quote_char in line:
-                    in_multiline_string = False
-                    if remove_docstrings:
-                        continue
-            
-            if remove_docstrings and in_multiline_string:
                 continue
             
             minified_lines.append(line)
@@ -632,15 +552,12 @@ def minify_code(files, remove_comments=True, remove_docstrings=False, remove_bla
 
 
 def obfuscate_sensitive_data(files):
-    """
-    Ofusca datos sensibles como passwords, API keys, etc.
-    """
+    """Ofusca datos sensibles como passwords, API keys, etc."""
     sensitive_patterns = {
         r'password\s*=\s*["\']([^"\']+)["\']': 'password = "***REDACTED***"',
         r'api[_-]?key\s*=\s*["\']([^"\']+)["\']': 'api_key = "***REDACTED***"',
         r'secret\s*=\s*["\']([^"\']+)["\']': 'secret = "***REDACTED***"',
         r'token\s*=\s*["\']([^"\']+)["\']': 'token = "***REDACTED***"',
-        r'aws[_-]?secret\s*=\s*["\']([^"\']+)["\']': 'aws_secret = "***REDACTED***"',
     }
     
     result = []
